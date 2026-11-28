@@ -94,7 +94,7 @@ Full command reference: [docs/USAGE.md](docs/USAGE.md).
 
 ## Status
 
-**v0.1 — MVP.** Scout, the full plan → implement → test → review pipeline, the human gate, the event store and budget control work and are covered by 43 tests (including end-to-end pipeline runs against a real git repo with a scripted model). Scheduling, multi-repo prioritisation and the Research agent are on the [roadmap](docs/ROADMAP.md).
+**v0.1 — MVP.** Scout, the full plan → implement → test → review pipeline, the human gate, the event store and budget control work and are covered by 44 tests (including end-to-end pipeline runs against a real git repo with a scripted model). Scheduling, multi-repo prioritisation and the Research agent are on the [roadmap](docs/ROADMAP.md).
 
 ## License
 
