@@ -8,7 +8,9 @@ LLM agents a well-defined starting point.
 from __future__ import annotations
 
 import ast
+import io
 import re
+import tokenize
 from pathlib import Path
 
 from ..models import Finding
@@ -18,7 +20,10 @@ SKIP_DIRS = {
     "build", ".mypy_cache", ".pytest_cache", ".ruff_cache", ".tox", "site-packages",
 }
 SOURCE_EXT = {".py", ".js", ".ts", ".tsx", ".jsx", ".go", ".rs", ".java", ".rb", ".c", ".cpp", ".h"}
-TODO_RE = re.compile(r"\b(TODO|FIXME|XXX|HACK)\b[:\s]*(.*)")
+MARKER = r"\b(TODO|FIXME|XXX|HACK)\b[:\s]*(.*)"
+TODO_RE = re.compile(MARKER)
+# Non-Python files: the marker must follow a comment token, so strings and regexes don't count.
+COMMENT_TODO_RE = re.compile(r"(?://|/\*|^\s*\*|#)\s*" + MARKER)
 LONG_FUNCTION_LINES = 80
 MAX_TODO_FINDINGS = 10
 
@@ -29,6 +34,21 @@ def iter_files(root: Path):
             continue
         if path.is_file():
             yield path
+
+
+def comment_markers(text: str, python: bool):
+    """Yield (line number, match) for TODO-style markers that live in *comments* only."""
+    if python:
+        try:
+            for tok in tokenize.generate_tokens(io.StringIO(text).readline):
+                if tok.type == tokenize.COMMENT and (m := TODO_RE.search(tok.string)):
+                    yield tok.start[0], m
+            return
+        except (tokenize.TokenError, SyntaxError):
+            pass  # unparsable file: fall back to the line heuristic below
+    for lineno, line in enumerate(text.splitlines(), 1):
+        if m := COMMENT_TODO_RE.search(line):
+            yield lineno, m
 
 
 class Scout:
@@ -75,10 +95,7 @@ class Scout:
             if f.suffix not in SOURCE_EXT:
                 continue
             text = f.read_text(encoding="utf-8", errors="replace")
-            for lineno, line in enumerate(text.splitlines(), 1):
-                m = TODO_RE.search(line)
-                if not m:
-                    continue
+            for lineno, m in comment_markers(text, python=f.suffix == ".py"):
                 note = m.group(2).strip() or "(no description)"
                 path = f.relative_to(root).as_posix()
                 out.append(Finding(repo, "todo", f"Resolve {m.group(1)} in {path}:{lineno}",
