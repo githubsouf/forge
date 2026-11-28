@@ -11,7 +11,7 @@ from pathlib import Path
 
 from . import __version__
 from .budget import Budget
-from .llm import DEFAULT_MODEL
+from .llm import LLMError, make_llm
 from .models import Status
 from .orchestrator import Orchestrator
 from .store import Repo, Store
@@ -27,9 +27,7 @@ def build(args: argparse.Namespace, need_llm: bool = False) -> Orchestrator:
     store = Store(home / "forge.db")
     llm = None
     if need_llm:
-        from .llm import AnthropicLLM
-
-        llm = AnthropicLLM(model=args.model, effort=args.effort)
+        llm = make_llm(args.provider, args.model, args.effort)
     return Orchestrator(store, llm, home, Budget(store, args.budget))
 
 
@@ -141,7 +139,10 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--version", action="version", version=f"forge {__version__}")
     p.add_argument("--budget", type=float, default=float(os.environ.get("FORGE_DAILY_BUDGET", 5.0)),
                    help="daily LLM spend cap in USD (default 5, env FORGE_DAILY_BUDGET)")
-    p.add_argument("--model", default=os.environ.get("FORGE_MODEL", DEFAULT_MODEL))
+    p.add_argument("--provider", default=os.environ.get("FORGE_PROVIDER"), choices=["anthropic", "mistral"],
+                   help="LLM provider (default: whichever of ANTHROPIC_API_KEY / MISTRAL_API_KEY is set)")
+    p.add_argument("--model", default=os.environ.get("FORGE_MODEL"),
+                   help="model id (default: claude-opus-5-5 or mistral-medium-latest)")
     p.add_argument("--effort", default=os.environ.get("FORGE_EFFORT", "high"),
                    choices=["low", "medium", "high", "xhigh", "max"])
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -199,7 +200,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     try:
         return args.fn(args)
-    except (KeyError, PermissionError, WorkspaceError, ValueError) as exc:
+    except (KeyError, PermissionError, WorkspaceError, ValueError, LLMError) as exc:
         print(f"error: {exc.args[0] if exc.args else exc}", file=sys.stderr)
         return 1
 

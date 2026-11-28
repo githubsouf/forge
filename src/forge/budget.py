@@ -18,6 +18,8 @@ PRICING: dict[str, tuple[float, float]] = {
     "claude-sonnet-5-5": (2.00, 10.00),
     "claude-haiku-5-5": (0.10, 0.50),
     "claude-fable-5-2": (8.00, 40.00),
+    # Mistral: 0 on the free "Experiment" tier. Put real prices here if you move to a paid plan.
+    "mistral-medium-latest": (0.0, 0.0),
     "fake": (0.0, 0.0),
 }
 
@@ -27,7 +29,10 @@ class BudgetExceeded(RuntimeError):
 
 
 def cost_of(model: str, input_tokens: int, output_tokens: int) -> float:
-    pin, pout = PRICING.get(model, PRICING["claude-opus-5-5"])  # unknown -> assume Opus
+    if model.startswith("mistral"):
+        pin, pout = PRICING["mistral-medium-latest"]
+    else:
+        pin, pout = PRICING.get(model, PRICING["claude-opus-5-5"])  # unknown -> assume Opus
     return (input_tokens * pin + output_tokens * pout) / 1_000_000
 
 
