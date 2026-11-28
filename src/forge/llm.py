@@ -81,6 +81,86 @@ class AnthropicLLM:
         return LLMResponse(text, msg.model, msg.usage.input_tokens, msg.usage.output_tokens)
 
 
+MISTRAL_DEFAULT_MODEL = "mistral-medium-latest"  # available on the free tier; large is not
+MISTRAL_URL = "https://api.mistral.ai/v1/chat/completions"
+MISTRAL_MAX_OUTPUT = 32000
+
+
+class MistralLLM:
+    """Mistral via its REST chat-completions API (stdlib only, no extra dependency).
+
+    Reads the key from ``MISTRAL_API_KEY``. Uses JSON mode, since every FORGE
+    agent replies with a single JSON object.
+    """
+
+    def __init__(self, model: str = MISTRAL_DEFAULT_MODEL, api_key: str | None = None, timeout_s: int = 600):
+        import os
+
+        self.api_key = api_key or os.environ.get("MISTRAL_API_KEY", "")
+        if not self.api_key:
+            raise LLMError("MISTRAL_API_KEY is not set")
+        self.model = model
+        self.timeout_s = timeout_s
+
+    def _post(self, body: dict[str, Any]) -> dict[str, Any]:  # pragma: no cover - network
+        import urllib.error
+        import urllib.request
+
+        req = urllib.request.Request(
+            MISTRAL_URL,
+            data=json.dumps(body).encode(),
+            headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json",
+                     "Accept": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:
+                return json.loads(resp.read().decode())
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode(errors="replace")[:300]
+            raise LLMError(f"Mistral API error {exc.code}: {detail}") from exc
+        except urllib.error.URLError as exc:
+            raise LLMError(f"network error: {exc.reason}") from exc
+
+    def complete(self, system: str, prompt: str, *, max_tokens: int = 32000) -> LLMResponse:
+        data = self._post({
+            "model": self.model,
+            "max_tokens": min(max_tokens, MISTRAL_MAX_OUTPUT),
+            "response_format": {"type": "json_object"},
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
+        })
+        try:
+            choice = data["choices"][0]
+            text = choice["message"]["content"]
+        except (KeyError, IndexError, TypeError) as exc:
+            raise LLMError(f"unexpected Mistral response: {str(data)[:200]}") from exc
+        if choice.get("finish_reason") == "length":
+            raise LLMError("response truncated (finish_reason=length)")
+        if isinstance(text, list):  # content can come back as typed chunks
+            text = "".join(c.get("text", "") for c in text if isinstance(c, dict))
+        usage = data.get("usage") or {}
+        return LLMResponse(text, data.get("model", self.model),
+                           int(usage.get("prompt_tokens", 0)), int(usage.get("completion_tokens", 0)))
+
+
+def make_llm(provider: str | None, model: str | None, effort: str = "high") -> LLM:
+    """Pick a provider: explicit choice, else whichever API key is present (Anthropic first)."""
+    import os
+
+    if provider is None:
+        if os.environ.get("ANTHROPIC_API_KEY"):
+            provider = "anthropic"
+        elif os.environ.get("MISTRAL_API_KEY"):
+            provider = "mistral"
+        else:
+            raise LLMError("no LLM credentials: set ANTHROPIC_API_KEY or MISTRAL_API_KEY")
+    if provider == "anthropic":
+        return AnthropicLLM(model=model or DEFAULT_MODEL, effort=effort)
+    if provider == "mistral":
+        return MistralLLM(model=model or MISTRAL_DEFAULT_MODEL)
+    raise LLMError(f"unknown provider {provider!r}")
+
+
 class FakeLLM:
     """Deterministic stand-in for tests and dry runs.
 
