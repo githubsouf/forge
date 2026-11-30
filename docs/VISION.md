@@ -10,7 +10,8 @@ Hephaestus is a personal engineering initiative: a small ecosystem of open-sourc
 |---|---|---|
 | **FORGE** | Autonomous software engineering infrastructure — multi-agent pipeline with persistent state, independent review and human approval | **Active (this repo)** |
 | **SoulFlame** | An LLM architecture built from first principles in PyTorch — attention variants, tokenization, KV cache, training and inference benchmarks | Active ([SouL-Flame-CLM](https://github.com/githubsouf/SouL-Flame-CLM)) |
-| **Argus** | An evaluation framework for agents: intercept executions, measure decisions, detect hallucinated tool results, replay failures | Planned (month 3) |
+| **Cupellum** | Fire-assay for language models: versioned benchmarks, deterministic checks, opt-in LLM judge, SQLite history and a CI regression gate | Active ([cupellum](https://github.com/githubsouf/cupellum)) |
+| **Argus** | An evaluation framework for *agents*, built on Cupellum's engine: intercept executions, measure decisions, detect hallucinated tool results, replay failures | Planned (month 3) |
 | **Chronos** | Time-travel debugging for agents: reconstruct state at any step, change a decision, explore the alternative branch | Planned (month 4) |
 | **Aegis** | Behavioural verification: explore application states, infer invariants, find counterexamples that tests miss | Planned (month 5) |
 
@@ -19,6 +20,8 @@ They are designed to feed each other:
 ```mermaid
 flowchart LR
     FORGE -- develops --> SoulFlame
+    Cupellum -- assays --> SoulFlame
+    Cupellum -- engine --> Argus
     FORGE -- develops --> Argus
     Argus -- evaluates --> FORGE
     FORGE -- event log --> Chronos
@@ -41,7 +44,7 @@ The key enabler is a decision already made in FORGE: **every agent action is an 
 
 | Metric | Target |
 |---|---|
-| Substantial repositories | 5 (FORGE, SoulFlame, Argus, Chronos, Aegis) |
+| Substantial repositories | 6 (FORGE, SoulFlame, Cupellum, Argus, Chronos, Aegis) |
 | Meaningful upstream merged PRs | 3+ |
 | Published packages | 3 |
 | Technical articles | 6 |

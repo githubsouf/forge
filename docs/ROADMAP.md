@@ -12,7 +12,9 @@ Each milestone ends with something demonstrable. Checked items are done.
 - [x] Daily budget cap and per-task cost accounting
 - [x] Draft-PR publishing behind `forge approve`
 - [x] CI on Linux + Windows, Python 3.11–3.13
-- [ ] First real end-to-end run on a personal repo (SoulFlame), written up
+- [ ] First real end-to-end run on a personal repo (SoulFlame), written up — Scout + QA gate verified on SoulFlame 2026-11-28; LLM step waiting on an API plan
+- [x] Mistral provider (`--provider mistral`)
+- [x] Human-only task kinds (`missing-ci`) refused before any LLM call
 - [ ] Publish `forge-agents` 0.1 to PyPI
 - [ ] First upstream contribution (found by the Scout, written and reviewed by a human)
 
@@ -31,7 +33,7 @@ Each milestone ends with something demonstrable. Checked items are done.
 - [ ] Export runs as OpenTelemetry traces
 - [ ] Benchmark suite: fixed tasks on fixed repos, pass rate + cost per completed task
 - [ ] Reviewer calibration: seed known bugs, measure how many it catches
-- [ ] Spin evaluation out into **Argus**
+- [ ] Build **Argus** on [Cupellum](https://github.com/githubsouf/cupellum)'s engine: score FORGE runs from the event log
 
 ## Month 4 — Systems (Chronos begins)
 
