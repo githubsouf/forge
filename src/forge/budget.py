@@ -24,12 +24,16 @@ PRICING: dict[str, tuple[float, float]] = {
 }
 
 
+# Every Mistral model family: "ministral-8b-2512" must not fall through to Opus pricing.
+MISTRAL_FAMILIES = ("mistral", "ministral", "magistral", "codestral", "devstral", "pixtral", "voxtral")
+
+
 class BudgetExceeded(RuntimeError):
     pass
 
 
 def cost_of(model: str, input_tokens: int, output_tokens: int) -> float:
-    if model.startswith("mistral"):
+    if model.startswith(MISTRAL_FAMILIES):
         pin, pout = PRICING["mistral-medium-latest"]
     else:
         pin, pout = PRICING.get(model, PRICING["claude-opus-5-5"])  # unknown -> assume Opus

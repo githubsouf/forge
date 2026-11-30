@@ -28,3 +28,9 @@ def test_budget_blocks_when_exhausted(store):
     assert b.spent_today() == pytest.approx(0.06)
     with pytest.raises(BudgetExceeded):
         b.check()
+
+
+@pytest.mark.parametrize("model", ["mistral-medium-latest", "ministral-8b-latest", "ministral-8b-2512", "codestral-latest"])
+def test_mistral_families_use_mistral_pricing(model):
+    # Regression: "ministral-*" did not start with "mistral" and was billed at Opus prices.
+    assert cost_of(model, 1_000_000, 1_000_000) == cost_of("mistral-medium-latest", 1_000_000, 1_000_000)
