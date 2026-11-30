@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Mistral provider: `--provider mistral` / `FORGE_PROVIDER`, auto-detected from `MISTRAL_API_KEY`
+- Human-only task kinds: `missing-ci` is refused before any LLM call (workflows run with repo secrets)
+- Scout ignores TODO markers inside strings and regexes (found by dogfooding)
+- CI actions moved to Node 24 majors (checkout v7, setup-python v7)
+
 ## 0.1.0 (2026-11-28)
 
 First MVP.

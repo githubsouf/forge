@@ -34,9 +34,19 @@ Task ids can be abbreviated to any unique prefix, like git hashes.
 |---|---|---|---|
 | — | `FORGE_HOME` | `~/.forge` | Where the database and worktrees live |
 | `--budget` | `FORGE_DAILY_BUDGET` | `5.0` | Daily LLM spend cap in USD |
-| `--model` | `FORGE_MODEL` | `claude-opus-5-5` | Claude model id |
-| `--effort` | `FORGE_EFFORT` | `high` | `low` · `medium` · `high` · `xhigh` · `max` |
-| — | `ANTHROPIC_API_KEY` | — | Credentials (or an `ant auth login` profile) |
+| `--provider` | `FORGE_PROVIDER` | auto | `anthropic` or `mistral`; auto picks whichever key is set (Anthropic first) |
+| `--model` | `FORGE_MODEL` | per provider | `claude-opus-5-5` (Anthropic) or `mistral-medium-latest` (Mistral) |
+| `--effort` | `FORGE_EFFORT` | `high` | `low` · `medium` · `high` · `xhigh` · `max` (Anthropic only) |
+| — | `ANTHROPIC_API_KEY` | — | Anthropic credentials (or an `ant auth login` profile) |
+| — | `MISTRAL_API_KEY` | — | Mistral credentials. The account needs an API plan; the free "Experiment" plan works, otherwise every call returns 402 |
+
+## Human-only tasks
+
+Some findings are reported by the Scout but never run by the agents. `forge run` refuses them before any LLM call:
+
+| Kind | Why |
+|---|---|
+| `missing-ci` | GitHub workflows run with the repository's secrets on push, so a human writes them. Add the workflow yourself, then `forge reject <id> --reason "done by hand"`. |
 
 ## A typical session
 

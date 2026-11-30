@@ -25,6 +25,14 @@ from .store import Repo, Store
 
 Log = Callable[[str], None]
 
+# Findings the Scout reports but agents must never implement. CI workflows run with
+# the repository's secrets on push, so writing them stays a human job (the path guard
+# in workspace.py blocks .github/workflows/ for the same reason).
+HUMAN_ONLY_KINDS: dict[str, str] = {
+    "missing-ci": "CI workflows run with repository secrets, so a human must write them "
+                  "(see the Scout's description for what to add), then `forge reject` this task",
+}
+
 
 class Orchestrator:
     def __init__(self, store: Store, llm: LLM | None, home: Path, budget: Budget, log: Log = print):
@@ -52,6 +60,9 @@ class Orchestrator:
         repo = self.store.repos().get(task.repo)
         if repo is None:
             raise KeyError(f"repository '{task.repo}' is not registered")
+        if task.kind in HUMAN_ONLY_KINDS:
+            # Refuse before any LLM call: the path guard would reject the change anyway.
+            raise PermissionError(f"task {task.id} ({task.kind}) is human-only: {HUMAN_ONLY_KINDS[task.kind]}")
         steps = {
             Status.PROPOSED: self._plan,
             Status.PLANNED: self._implement,

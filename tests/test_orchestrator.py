@@ -71,6 +71,19 @@ def test_human_gate_and_publish_guard(orch_factory):
     assert orch.approve(task.id, by="me").status == Status.APPROVED
 
 
+def test_human_only_task_is_refused_before_any_llm_call(orch_factory):
+    # Regression: dogfooding on SoulFlame showed the Scout proposes "Add a CI workflow",
+    # which the path guard makes impossible - it used to burn LLM calls, then fail.
+    llm = scripted_llm()
+    orch = orch_factory(llm=llm)
+    task = orch.store.propose(Finding("demo", "missing-ci", "Add a CI workflow", "No CI", 2))
+    with pytest.raises(PermissionError, match="human-only"):
+        orch.run(task.id)
+    assert llm.calls == []
+    assert orch.store.get_task(task.id).status == Status.PROPOSED
+    assert orch.reject(task.id, "will write it myself").status == Status.REJECTED
+
+
 def test_run_until_planned_stops_early(orch_factory):
     orch = orch_factory()
     task = orch.run(propose(orch).id, until=Status.PLANNED)
