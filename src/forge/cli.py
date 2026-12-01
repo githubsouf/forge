@@ -14,6 +14,7 @@ from .budget import Budget
 from .llm import LLMError, make_llm
 from .models import Status
 from .orchestrator import Orchestrator
+from .report import render_markdown
 from .store import Repo, Store
 from .workspace import WorkspaceError, git
 
@@ -57,6 +58,11 @@ def cmd_scout(args) -> int:
     print(f"{len(created)} new task(s)")
     for t in created:
         print(f"  {t.id}  P{t.priority}  [{t.repo}] {t.title}")
+    return 0
+
+
+def cmd_report(args) -> int:
+    print(render_markdown(build(args).store))
     return 0
 
 
@@ -193,6 +199,7 @@ def parser() -> argparse.ArgumentParser:
     lg.set_defaults(fn=cmd_log)
 
     sub.add_parser("budget", help="show today's LLM spend").set_defaults(fn=cmd_budget)
+    sub.add_parser("report", help="markdown report of open findings per repository").set_defaults(fn=cmd_report)
     return p
 
 

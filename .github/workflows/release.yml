@@ -1,0 +1,36 @@
+name: release
+
+# Push a tag like v0.2.0 and this workflow tests the code, builds the wheel and
+# the source archive, and publishes a GitHub Release with generated notes.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: check the tag matches pyproject.toml
+        run: |
+          want="$(python -c 'import tomllib;print(tomllib.load(open("pyproject.toml","rb"))["project"]["version"])')"
+          [ "v$want" = "$GITHUB_REF_NAME" ] || { echo "::error::tag $GITHUB_REF_NAME does not match pyproject version $want"; exit 1; }
+      - name: test before shipping
+        run: |
+          pip install -e ".[llm,dev]" build
+          pytest -q
+      - name: build wheel and sdist
+        run: python -m build
+      - name: publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --generate-notes --verify-tag

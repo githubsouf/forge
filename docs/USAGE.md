@@ -25,6 +25,7 @@ pip install -e ".[llm,dev]"    # + pytest, ruff
 | `forge publish <id>` | Push branch, open a **draft** PR. Only valid from `approved`. | No |
 | `forge log [<id>]` | Raw event log | No |
 | `forge budget` | Today's LLM spend vs. the cap | No |
+| `forge report` | Markdown report of open findings per repository | No |
 
 Task ids can be abbreviated to any unique prefix, like git hashes.
 
@@ -63,6 +64,17 @@ forge show 8c1e --diff
 forge approve 8c1e
 forge publish 8c1e
 ```
+
+## Automation (GitHub Actions)
+
+| Workflow | When | What it does |
+|---|---|---|
+| `ci.yml` | every push and PR | ruff + pytest on Linux and Windows, Python 3.11 to 3.13 |
+| `patrol.yml` | Mondays 07:00 UTC, or on demand | FORGE scouts every Project Hephaestus repo (no LLM, no cost) and updates the `FORGE patrol report` issue |
+| `release.yml` | a pushed `v*` tag | checks the tag matches `pyproject.toml`, runs the tests, builds wheel + sdist, publishes a GitHub Release |
+| Dependabot | weekly | grouped update PRs for GitHub Actions and Python dependencies |
+
+To ship a version: bump `version` in `pyproject.toml`, commit, then `git tag v0.2.0 && git push --tags`.
 
 ## Where things live
 
