@@ -1,0 +1,57 @@
+name: patrol
+
+# FORGE dogfooding itself: every Monday the Scout (static, no LLM, no cost)
+# inspects every Project Hephaestus repo and posts what it found to a single
+# single "FORGE patrol report" issue in this repo.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 7 * * 1"
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  scout:
+    runs-on: ubuntu-latest
+    env:
+      FORGE_HOME: ${{ runner.temp }}/forge-home
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: forge
+      - uses: actions/checkout@v7
+        with:
+          repository: githubsouf/cupellum
+          path: cupellum
+      - uses: actions/checkout@v7
+        with:
+          repository: githubsouf/SouL-Flame-CLM
+          path: SouL-Flame-CLM
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: forge/pyproject.toml
+      - run: pip install ./forge
+      - name: scout every repo
+        run: |
+          for r in forge cupellum SouL-Flame-CLM; do forge repo add "$r" --test-cmd "pytest -q"; done
+          forge scout
+      - name: write the report
+        run: forge report > report.md
+      - name: job summary
+        run: cat report.md >> "$GITHUB_STEP_SUMMARY"
+      - name: update the patrol issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh label create patrol --color ff8c1a --description "weekly FORGE scout report" --force
+          num="$(gh issue list --label patrol --state open --json number --jq '.[0].number')"
+          if [ -n "$num" ]; then
+            gh issue edit "$num" --body-file report.md
+          else
+            gh issue create --title "FORGE patrol report" --label patrol --body-file report.md
+          fi
