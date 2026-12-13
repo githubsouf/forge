@@ -21,9 +21,11 @@ Each milestone ends with something demonstrable. Checked items are done.
 ## Month 2 — Automation (v0.3)
 
 - [ ] `forge daemon` / GitHub Actions schedule: scout → run top-N tasks → notify
-- [ ] Developer ↔ QA repair loop: feed failing test output back for up to N attempts
-- [ ] Reviewer comments → Developer revision loop (still ending at the human gate)
-- [ ] Run each task's tests in a Docker sandbox instead of the host
+- [x] Developer ↔ QA repair loop: feed failing test output back for up to N attempts
+- [x] Reviewer comments → Developer revision loop (still ending at the human gate)
+- [x] Run each task's tests in a Docker sandbox instead of the host (no network, fails closed)
+- [x] AGENTS.md as project guidelines for every agent, read from the base branch
+- [x] Lessons learned: verified fixes become guidance for later tasks
 - [ ] Prioritisation across repos (value × confidence ÷ cost)
 - [ ] GitHub issue intake: turn labelled issues into tasks
 - [ ] MCP server exposing FORGE tasks to other agents

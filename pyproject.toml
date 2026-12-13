@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "forge-agents"
-version = "0.1.0"
+version = "0.2.0"
 description = "FORGE: autonomous software engineering infrastructure. Multi-agent pipeline with persistent state, independent review and human approval gates."
 readme = "README.md"
 license = "MIT"

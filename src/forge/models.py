@@ -30,8 +30,10 @@ class Status(StrEnum):
 TRANSITIONS: dict[Status, set[Status]] = {
     Status.PROPOSED: {Status.PLANNED, Status.REJECTED, Status.FAILED},
     Status.PLANNED: {Status.IMPLEMENTED, Status.REJECTED, Status.FAILED},
-    Status.IMPLEMENTED: {Status.VERIFIED, Status.REJECTED, Status.FAILED},
-    Status.VERIFIED: {Status.REVIEWED, Status.REJECTED, Status.FAILED},
+    # -> PLANNED is the repair loop: tests failed or the reviewer asked for changes,
+    # so the Developer gets the feedback and revises (bounded by max_attempts).
+    Status.IMPLEMENTED: {Status.VERIFIED, Status.PLANNED, Status.REJECTED, Status.FAILED},
+    Status.VERIFIED: {Status.REVIEWED, Status.PLANNED, Status.REJECTED, Status.FAILED},
     Status.REVIEWED: {Status.APPROVED, Status.REJECTED, Status.FAILED},
     Status.APPROVED: {Status.PUBLISHED, Status.REJECTED, Status.FAILED},
     Status.PUBLISHED: set(),
@@ -43,6 +45,7 @@ TRANSITIONS: dict[Status, set[Status]] = {
 EVENT_STATUS: dict[str, Status] = {
     "task.proposed": Status.PROPOSED,
     "task.planned": Status.PLANNED,
+    "task.revision_requested": Status.PLANNED,
     "task.implemented": Status.IMPLEMENTED,
     "task.verified": Status.VERIFIED,
     "task.reviewed": Status.REVIEWED,
@@ -97,6 +100,9 @@ class Task:
     review: dict[str, Any] | None = None
     pr_url: str | None = None
     reason: str | None = None  # why it was rejected/failed
+    feedback: dict[str, Any] | None = None  # what the next revision must fix (repair loop)
+    lesson: dict[str, Any] | None = None  # Developer's lesson from a revision, kept until verified
+    attempts: int = 0  # implementations since the task was (re)proposed
     cost_usd: float = 0.0
     updated_at: str = ""
 
@@ -112,8 +118,13 @@ class Task:
             raise TransitionError(f"{self.id}: {self.status.value} -> {target.value} is not allowed")
         self.status = target
         self.updated_at = ts
-        for key in ("plan", "branch", "diff", "qa", "review", "pr_url", "reason"):
+        for key in ("plan", "branch", "diff", "qa", "review", "pr_url", "reason", "feedback", "lesson"):
             if key in payload:
                 setattr(self, key, payload[key])
+        if event_type == "task.implemented":
+            self.attempts += 1
         if event_type == "task.retried":
             self.reason = None
+            self.feedback = None
+            self.lesson = None
+            self.attempts = 0

@@ -29,6 +29,9 @@ CREATE INDEX IF NOT EXISTS ix_events_stream ON events(stream, seq);
 """
 
 
+MAX_LESSON_CHARS = 300
+
+
 def now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
@@ -48,6 +51,19 @@ class Repo:
     path: str
     test_command: str
     base_branch: str
+    sandbox_image: str = ""  # Docker image for the QA gate; "" = run on the host
+
+
+@dataclass
+class Lesson:
+    """Reusable guidance for one repository, recorded only once a fix it describes was verified."""
+
+    seq: int
+    ts: str
+    repo: str
+    text: str
+    source: str  # "tests" | "review" | "human"
+    task: str | None
 
 
 class Store:
@@ -89,9 +105,44 @@ class Store:
         for ev in self.events(prefix="repo:"):
             if ev.type == "repo.added":
                 out[ev.payload["name"]] = Repo(**ev.payload)
+            elif ev.type == "repo.updated" and ev.payload["name"] in out:
+                fields = {k: v for k, v in ev.payload.items() if k in Repo.__dataclass_fields__}
+                out[ev.payload["name"]] = Repo(**{**out[ev.payload["name"]].__dict__, **fields})
             elif ev.type == "repo.removed":
                 out.pop(ev.payload["name"], None)
         return out
+
+    def update_repo(self, name: str, **fields: Any) -> Repo:
+        if name not in self.repos():
+            raise KeyError(f"repository '{name}' is not registered")
+        self.append(f"repo:{name}", "repo.updated", {"name": name, **fields})
+        return self.repos()[name]
+
+    # -- lessons ---------------------------------------------------------
+    def learn(self, repo: str, text: str, source: str, task: str | None = None) -> Lesson | None:
+        """Record a lesson. Returns None for empty text or one already known (case-insensitive)."""
+        text = " ".join(text.split())[:MAX_LESSON_CHARS]
+        if not text or any(_norm(x.text) == _norm(text) for x in self.lessons(repo)):
+            return None
+        ev = self.append(f"lesson:{repo}", "lesson.learned", {"text": text, "source": source, "task": task})
+        return Lesson(ev.seq, ev.ts, repo, text, source, task)
+
+    def forget(self, seq: int) -> Lesson:
+        for lesson in self.lessons():
+            if lesson.seq == seq:
+                self.append(f"lesson:{lesson.repo}", "lesson.forgotten", {"seq": seq})
+                return lesson
+        raise KeyError(f"no active lesson #{seq}")
+
+    def lessons(self, repo: str | None = None) -> list[Lesson]:
+        live: dict[int, Lesson] = {}
+        for ev in self.events(stream=f"lesson:{repo}") if repo else self.events(prefix="lesson:"):
+            if ev.type == "lesson.learned":
+                p = ev.payload
+                live[ev.seq] = Lesson(ev.seq, ev.ts, ev.stream[7:], p["text"], p["source"], p.get("task"))
+            elif ev.type == "lesson.forgotten":
+                live.pop(ev.payload["seq"], None)
+        return list(live.values())
 
     # -- tasks -----------------------------------------------------------
     def propose(self, finding: Finding) -> Task | None:
@@ -166,4 +217,8 @@ class Store:
         return sorted(out, key=lambda t: (t.priority, t.id))
 
 
-__all__ = ["Store", "Repo", "Event", "TransitionError", "now"]
+def _norm(text: str) -> str:
+    return " ".join(text.lower().split()).rstrip(".")
+
+
+__all__ = ["Store", "Repo", "Lesson", "Event", "TransitionError", "now"]

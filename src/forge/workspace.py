@@ -10,12 +10,19 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path, PurePosixPath
 
-FORBIDDEN_PREFIXES = (".git/", ".github/workflows/")
-FORBIDDEN_NAMES = {".env", ".npmrc", ".pypirc", "id_rsa", "id_ed25519"}
+# CI workflows run with repository secrets; agent instruction files steer every future
+# agent run (including FORGE's own reviewer), so an agent must never write either.
+FORBIDDEN_PREFIXES = (".git/", ".github/workflows/", ".claude/", ".cursor/")
+FORBIDDEN_NAMES = {".env", ".npmrc", ".pypirc", "id_rsa", "id_ed25519",
+                   "AGENTS.md", "CLAUDE.md", "GEMINI.md", ".cursorrules"}
 
 
 class WorkspaceError(RuntimeError):
     pass
+
+
+class EmptyChange(WorkspaceError):
+    """The agent's files are identical to what is already committed."""
 
 
 def git(cwd: str | Path, *args: str) -> str:
@@ -74,10 +81,25 @@ def write_files(root: Path, files: list[dict[str, str]]) -> list[str]:
     return written
 
 
+def read_at(repo_path: str | Path, ref: str, rel: str) -> str:
+    """A file's content at ``ref`` (not the working copy), or "" if it does not exist there."""
+    try:
+        return git(repo_path, "show", f"{ref}:{rel}")
+    except WorkspaceError:
+        return ""
+
+
+def reset_to_head(worktree: Path) -> None:
+    """Drop everything the last test run left behind (caches, build output, edits to
+    tracked files), so a revision commits only what the agent wrote."""
+    git(worktree, "reset", "-q", "--hard", "HEAD")
+    git(worktree, "clean", "-q", "-fdx")
+
+
 def commit_all(worktree: Path, message: str) -> str:
     git(worktree, "add", "-A")
     if not git(worktree, "status", "--porcelain").strip():
-        raise WorkspaceError("the change is empty — nothing to commit")
+        raise EmptyChange("the change is empty — nothing to commit")
     git(worktree, "-c", "user.name=FORGE", "-c", "user.email=forge@localhost", "commit", "-q", "-m", message)
     return git(worktree, "rev-parse", "HEAD").strip()
 

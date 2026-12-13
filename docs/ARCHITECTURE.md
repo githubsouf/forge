@@ -59,8 +59,10 @@ stateDiagram-v2
     approved --> published: push + draft PR
     proposed --> failed
     planned --> failed
-    implemented --> failed: tests fail
-    verified --> failed: changes requested
+    implemented --> planned: tests fail, attempts left
+    verified --> planned: changes requested, attempts left
+    implemented --> failed: tests fail, no attempts left
+    verified --> failed: changes requested, no attempts left
     failed --> proposed: retry
     proposed --> rejected
     reviewed --> rejected
@@ -75,9 +77,11 @@ The transition table in `models.py` is the single source of truth. There is no e
 
 | Agent | Sees | Returns | Must not see |
 |---|---|---|---|
-| Architect | task, repo tree, files named by the task | `{summary, steps, files_to_change, files_to_read, risks, test_strategy}` | — |
-| Developer | task, plan, repo tree, current content of planned files | `{files: [{path, content}], notes}` — full files, not diffs | — |
-| Reviewer | task, diff, test results | `{verdict, summary, issues[]}` | the plan, the developer's notes ([ADR 0002](adr/0002-independent-reviewer.md)) |
+| Architect | task, AGENTS.md, lessons, repo tree, files named by the task | `{summary, steps, files_to_change, files_to_read, risks, test_strategy}` | — |
+| Developer | task, AGENTS.md, lessons, plan, repo tree, current content of planned files, and on a revision the feedback | `{files: [{path, content}], notes}`, plus `lesson` on a revision — full files, not diffs | — |
+| Reviewer | task, AGENTS.md, diff, test results | `{verdict, summary, issues[]}` | the plan, the developer's notes, the repair feedback, the lessons ([ADR 0002](adr/0002-independent-reviewer.md)) |
+
+AGENTS.md is read from the base branch with `git show`, so a change cannot alter the guidelines it is judged by ([ADR 0004](adr/0004-repair-loop-and-lessons.md)).
 
 Full-file output (instead of model-written diffs) is a reliability choice: models produce malformed hunks far more often than whole files, and the real diff is computed by git afterwards.
 
@@ -87,11 +91,13 @@ Full-file output (instead of model-written diffs) is a reliability choice: model
 |---|---|
 | `LLMError` (API error, refusal, truncation, bad JSON) | task → `failed` with reason |
 | `WorkspaceError` (unsafe path, empty change, git error) | task → `failed` with reason |
-| Tests fail | task → `failed`, test output stored |
-| Reviewer requests changes | task → `failed`, review stored |
+| Tests fail | attempts left: task → `planned` with the output as feedback; otherwise `failed` |
+| Reviewer requests changes | attempts left: task → `planned` with the issues as feedback; otherwise `failed` |
+| A revision changes nothing | task → `failed` ("... and revision N changed nothing") |
+| Sandbox configured but Docker unavailable | task → `failed` ("sandbox unavailable"), no revision ([ADR 0005](adr/0005-sandboxed-qa-gate.md)) |
 | `BudgetExceeded` | run stops; task stays where it was (not a task failure) |
 
-`forge retry <id>` moves a failed task back to `proposed`; the next run recreates its worktree and branch from scratch.
+`forge retry <id>` moves a failed task back to `proposed` and resets its attempts; the next run recreates its worktree and branch from scratch. A revision reuses the worktree, after resetting it to the last commit so test artifacts never end up in the change.
 
 ## Model configuration
 
